@@ -8,6 +8,9 @@ fi
 
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 source "$script_dir/novnc/session.sh"
+# Apps launched from the remote desktop inherit this so their links and files
+# are handed back to this display instead of the host GNOME session.
+export PATH="$script_dir/novnc/bin:$PATH"
 export XDG_CURRENT_DESKTOP=Openbox
 export XDG_SESSION_TYPE=x11
 unset WAYLAND_DISPLAY

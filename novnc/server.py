@@ -228,27 +228,38 @@ class DesktopProxy(WebSocketProxy):
                 ["pactl", "-f", "json", "list", "sink-inputs"], timeout=2
             )
             for stream in json.loads(result):
-                if stream["sink"] == self.sink_index:
-                    continue
                 properties = stream["properties"]
                 if properties.get("application.name") == "EvoCUA-Browser-Microphone":
                     continue
                 display = properties.get("window.x11.display", "").encode()
-                pid = properties.get("application.process.id", "")
-                if pid.isdecimal():
+                pid = str(properties.get("application.process.id", ""))
+                if not display and pid.isdecimal():
                     try:
                         environment = Path(f"/proc/{pid}/environ").read_bytes().split(b"\0")
                     except OSError:
                         environment = []
                     display = next(
-                        (item[8:] for item in environment if item.startswith(b"DISPLAY=")),
-                        display,
+                        (item[8:] for item in environment if item.startswith(b"DISPLAY=")), b""
                     )
-                if display.removesuffix(b".0") == os.environb[b"DISPLAY"]:
-                    subprocess.run(
-                        ["pactl", "move-sink-input", str(stream["index"]), self.sink],
-                        check=False, timeout=2,
-                    )
+                if not display:
+                    continue
+                on_desktop = display.removesuffix(b".0") == os.environb[b"DISPLAY"]
+                on_virtual_sink = stream["sink"] == self.sink_index
+                if on_desktop == on_virtual_sink:
+                    continue
+                target = self.sink
+                if not on_desktop:
+                    # A local viewer can inherit the virtual sink from a past
+                    # session, feeding captured audio back into its own input.
+                    target = subprocess.check_output(
+                        ["pactl", "get-default-sink"], text=True, timeout=2
+                    ).strip()
+                    if not target or target.startswith("evocua_"):
+                        continue
+                subprocess.run(
+                    ["pactl", "move-sink-input", str(stream["index"]), target],
+                    check=False, timeout=2,
+                )
         except (subprocess.SubprocessError, ValueError) as error:
             self.logger.warning("Could not route desktop audio: %s", error)
 

@@ -147,23 +147,26 @@ if ! display_ready; then
     wait_for "X display" xvfb display_ready
 fi
 
-# PipeWire removes its automatic fallback as soon as a named sink exists.
-# Keep uncategorized host audio away from the desktop monitor on headless hosts.
+# Keep an ordinary output for headless machines without pinning it as
+# the preferred device. Hardware can then take over when it appears.
 host_sink=$(pactl get-default-sink)
-if [[ $host_sink == auto_null || $host_sink == evocua_display_* ]]; then
-    host_sink=$(pactl list short sinks |
-        awk '$2 !~ /^evocua_display_/ && $2 != "auto_null" {print $2; exit}')
-    if [[ -z $host_sink ]]; then
-        host_sink=evocua_host_fallback
-        pactl load-module module-null-sink "sink_name=$host_sink" \
-            'sink_properties=device.description=Headless-Host-Output' >/dev/null
-    fi
-    pactl set-default-sink "$host_sink"
-fi
+case "$host_sink" in
+    auto_null|evocua_display_*|evocua_host_fallback)
+        other_sink=$(pactl list short sinks |
+            awk '$2 !~ /^evocua_(display_|host_fallback$)/ && $2 != "auto_null" {print $2; exit}')
+        if [[ -n $other_sink ]]; then
+            # Repair a silent default configured by earlier launchers.
+            pactl set-default-sink "$other_sink"
+        elif ! pactl list short sinks | awk '$2 == "evocua_host_fallback" {found=1} END {exit !found}'; then
+            pactl load-module module-null-sink sink_name=evocua_host_fallback \
+                'sink_properties="device.description=Headless-Host-Output priority.session=10"' >/dev/null
+        fi
+        ;;
+esac
 sink_index=$(pactl list short sinks | awk -v name="$PULSE_SINK" '$2 == name {print $1}')
 if [[ -z $sink_index ]]; then
     pactl load-module module-null-sink "sink_name=$PULSE_SINK" \
-        'sink_properties=device.description=EvoCUA-Virtual-Desktop' >/dev/null
+        'sink_properties="device.description=EvoCUA-Virtual-Desktop priority.session=1"' >/dev/null
     sink_index=$(pactl list short sinks | awk -v name="$PULSE_SINK" '$2 == name {print $1}')
     [[ -n $sink_index ]] || { echo "Could not create the EvoCUA audio sink." >&2; exit 1; }
 fi
@@ -172,7 +175,7 @@ mic_sink="${PULSE_SINK}_mic"
 mic_source="${PULSE_SINK}_microphone"
 if ! pactl list short sinks | awk -v name="$mic_sink" '$2 == name {found=1} END {exit !found}'; then
     pactl load-module module-null-sink "sink_name=$mic_sink" channels=1 \
-        'sink_properties=device.description=EvoCUA-Microphone-Input' >/dev/null
+        'sink_properties="device.description=EvoCUA-Microphone-Input priority.session=1"' >/dev/null
 fi
 if ! pactl list short sources | awk -v name="$mic_source" '$2 == name {found=1} END {exit !found}'; then
     pactl load-module module-remap-source "master=$mic_sink.monitor" "source_name=$mic_source" channels=1 \
@@ -185,7 +188,7 @@ if ! wm_ready; then
 fi
 
 if ! panel_ready; then
-    setsid nohup env GDK_BACKEND=x11 XDG_CURRENT_DESKTOP=Openbox \
+    setsid nohup env PATH="$script_dir/novnc/bin:$PATH" GDK_BACKEND=x11 XDG_CURRENT_DESKTOP=Openbox \
         dbus-run-session -- /usr/bin/python3 "$script_dir/novnc/desktop_panel.py" \
         </dev/null >"$state_dir/panel-$display_number.log" 2>&1 9>&- &
     wait_for "Desktop panel on $DISPLAY" panel panel_ready

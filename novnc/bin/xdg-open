@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Send browser links and local folders from an EvoCUA app to its own X11 and
+# D-Bus session.  For every other display this is the stock xdg-open.
+set -euo pipefail
+
+if (( $# == 0 )); then
+    exec /usr/bin/xdg-open
+fi
+
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+remote_display=${EVOCUA_DISPLAY:-:99}
+
+if [[ ${DISPLAY:-} != "$remote_display" ]]; then
+    exec /usr/bin/xdg-open "$@"
+fi
+
+target=$1
+case "$target" in
+    http://*|https://*)
+        "$script_dir/desktop-run.sh" /snap/bin/brave --new-window "$target" >/dev/null 2>&1 &
+        ;;
+    file://*|/*|./*|../*|~/*)
+        "$script_dir/desktop-run.sh" nautilus --new-window "$target" >/dev/null 2>&1 &
+        ;;
+    *)
+        # Desktop files and non-file URI schemes retain the system handler.
+        /usr/bin/xdg-open "$@" >/dev/null 2>&1 &
+        ;;
+esac

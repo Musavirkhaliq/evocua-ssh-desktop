@@ -5,7 +5,7 @@ from pathlib import Path
 
 import gi
 
-from desktop_launch import snap_scope
+from desktop_launch import brave_profile, snap_scope
 
 gi.require_version("Gdk", "3.0")
 gi.require_version("GdkX11", "3.0")
@@ -26,12 +26,16 @@ def show_error(parent, error):
 
 
 def launch_menu_entry(application):
-    prefix = snap_scope(application.get_executable())
-    if prefix and isinstance(application, Gio.DesktopAppInfo):
+    executable = application.get_executable()
+    prefix = snap_scope(executable)
+    profile = brave_profile(executable)
+    if (prefix or profile is not None) and isinstance(application, Gio.DesktopAppInfo):
         entry = GLib.KeyFile()
         entry.load_from_file(application.get_filename(), GLib.KeyFileFlags.NONE)
         command = entry.get_string("Desktop Entry", "Exec")
-        entry.set_string("Desktop Entry", "Exec", " ".join(prefix) + " " + command)
+        if profile is not None and "--user-data-dir" not in command:
+            command += " " + GLib.shell_quote(f"--user-data-dir={profile}")
+        entry.set_string("Desktop Entry", "Exec", " ".join([*prefix, command]))
         entry.set_boolean("Desktop Entry", "DBusActivatable", False)
         application = Gio.DesktopAppInfo.new_from_keyfile(entry)
     context = Gdk.Display.get_default().get_app_launch_context()
