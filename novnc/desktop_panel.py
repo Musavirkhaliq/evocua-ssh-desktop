@@ -1,11 +1,12 @@
 """Native X11 panel for the EvoCUA Openbox session."""
 
+import os
 import subprocess
 from pathlib import Path
 
 import gi
 
-from desktop_launch import brave_profile, snap_scope
+from desktop_launch import brave_profile, is_vscode, snap_scope
 
 gi.require_version("Gdk", "3.0")
 gi.require_version("GdkX11", "3.0")
@@ -27,6 +28,14 @@ def show_error(parent, error):
 
 def launch_menu_entry(application):
     executable = application.get_executable()
+    if is_vscode(executable):
+        # Do not inherit the host VS Code terminal's IPC hook.  It refers to
+        # an unrelated server socket and makes the menu item appear to do
+        # nothing instead of creating a remote desktop window.
+        environment = os.environ.copy()
+        environment.pop("VSCODE_IPC_HOOK_CLI", None)
+        subprocess.Popen([executable, "--new-window"], env=environment, start_new_session=True)
+        return
     prefix = snap_scope(executable)
     profile = brave_profile(executable)
     if (prefix or profile is not None) and isinstance(application, Gio.DesktopAppInfo):

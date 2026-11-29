@@ -81,8 +81,19 @@ def brave_profile(executable):
     return profile
 
 
+def is_vscode(executable):
+    """Whether executable is the desktop VS Code Electron binary."""
+    path = Path(shutil.which(executable) or executable)
+    return path.name == "code" and path.parent == Path("/usr/share/code")
+
+
 if __name__ == "__main__":
     command = sys.argv[1:]
+    # A terminal attached to VS Code exports this hook.  Reusing it from the
+    # separate EvoCUA X11 session sends the launch request to a stale host
+    # socket rather than opening a desktop window.
+    if is_vscode(command[0]):
+        os.environ.pop("VSCODE_IPC_HOOK_CLI", None)
     prefix = snap_scope(command[0])
     if not any(arg == "--user-data-dir" or arg.startswith("--user-data-dir=") for arg in command[1:]):
         profile = brave_profile(command[0])
