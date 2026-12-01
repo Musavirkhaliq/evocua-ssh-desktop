@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Brave Web Browser
+GenericName=Web Browser
+Comment=Access the Internet
+Exec=@EVOCUA_APP@ brave %U
+Icon=brave
+Terminal=false
+StartupNotify=true
+StartupWMClass=Brave-browser
+Categories=Network;WebBrowser;
+MimeType=text/html;text/xml;application/xhtml+xml;application/xml;application/rss+xml;application/rdf+xml;image/gif;image/jpeg;image/png;x-scheme-handler/http;x-scheme-handler/https;
+DBusActivatable=false
+X-EvoCUA-Managed=true

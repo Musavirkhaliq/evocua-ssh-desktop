@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Visual Studio Code
+GenericName=Text Editor
+Comment=Code Editing. Redefined.
+Exec=@EVOCUA_APP@ code %F
+Icon=vscode
+Terminal=false
+StartupNotify=true
+StartupWMClass=com.microsoft.VSCode
+Categories=TextEditor;Development;IDE;
+MimeType=application/x-code-workspace;
+DBusActivatable=false
+X-EvoCUA-Managed=true

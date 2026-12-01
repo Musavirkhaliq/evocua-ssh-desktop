@@ -53,6 +53,26 @@ fi
 
 umask 077
 mkdir -p -- "$state_dir"
+
+install_display_routing() {
+    local app target template backup temporary
+    mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications"
+    ln -sfn "$script_dir/novnc/bin/evocua-app" "$HOME/.local/bin/evocua-app"
+    for app in brave_brave com.microsoft.VSCode; do
+        target="$HOME/.local/share/applications/$app.desktop"
+        template="$script_dir/novnc/integration/$app.desktop.in"
+        backup="$target.evocua-backup"
+        if [[ -f $target ]] && ! grep -qx 'X-EvoCUA-Managed=true' "$target" && [[ ! -e $backup ]]; then
+            cp -- "$target" "$backup"
+        fi
+        temporary=$(mktemp "$target.XXXXXX")
+        sed "s|@EVOCUA_APP@|$HOME/.local/bin/evocua-app|g" "$template" >"$temporary"
+        chmod 600 "$temporary"
+        mv -f -- "$temporary" "$target"
+    done
+    command -v update-desktop-database >/dev/null && update-desktop-database "$HOME/.local/share/applications" || true
+}
+install_display_routing
 exec 9>"$state_dir/launcher-$display_number.lock"
 flock 9
 

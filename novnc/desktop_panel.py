@@ -6,7 +6,7 @@ from pathlib import Path
 
 import gi
 
-from desktop_launch import brave_profile, is_vscode, snap_scope
+from desktop_launch import brave_profile, is_vscode, snap_scope, vscode_profile, vscode_runtime_dir
 
 gi.require_version("Gdk", "3.0")
 gi.require_version("GdkX11", "3.0")
@@ -34,7 +34,14 @@ def launch_menu_entry(application):
         # nothing instead of creating a remote desktop window.
         environment = os.environ.copy()
         environment.pop("VSCODE_IPC_HOOK_CLI", None)
-        subprocess.Popen([executable, "--new-window"], env=environment, start_new_session=True)
+        runtime = vscode_runtime_dir(executable)
+        if runtime is not None:
+            environment["XDG_RUNTIME_DIR"] = str(runtime)
+        subprocess.Popen(
+            [executable, f"--user-data-dir={vscode_profile(executable)}", "--new-window"],
+            env=environment,
+            start_new_session=True,
+        )
         return
     prefix = snap_scope(executable)
     profile = brave_profile(executable)

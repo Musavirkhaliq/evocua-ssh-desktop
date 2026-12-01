@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Start singleton desktop applications on the display that initiated the click.
+set -euo pipefail
+
+if (( $# == 0 )); then
+    echo "Usage: evocua-app {brave|code} [ARGUMENT ...]" >&2
+    exit 2
+fi
+
+app=$1
+shift
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+remote_display=${EVOCUA_DISPLAY:-:99}
+
+if [[ ${DISPLAY:-} == "$remote_display" ]]; then
+    case "$app" in
+        brave) exec "$script_dir/desktop-run.sh" /snap/bin/brave --new-window "$@" ;;
+        code) exec "$script_dir/desktop-run.sh" /usr/share/code/code --new-window "$@" ;;
+    esac
+fi
+
+case "$app" in
+    brave)
+        # The signed-in profile belongs to EvoCUA.  A direct launch uses a
+        # separate profile so Chromium never forwards it to the remote window.
+        display=${DISPLAY#:}
+        display=${display//[^A-Za-z0-9_.-]/-}
+        profile="$HOME/snap/brave/common/evocua-brave/direct-${display:-host}"
+        mkdir -p -- "$profile"
+        exec /snap/bin/brave "--user-data-dir=$profile" --new-window "$@"
+        ;;
+    code)
+        # Do not let a terminal inherited from VS Code send requests to a
+        # window on the other display.
+        unset VSCODE_IPC_HOOK_CLI
+        exec /usr/share/code/code --new-window "$@"
+        ;;
+    *)
+        echo "Unknown EvoCUA application: $app" >&2
+        exit 2
+        ;;
+esac

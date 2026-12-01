@@ -87,6 +87,32 @@ def is_vscode(executable):
     return path.name == "code" and path.parent == Path("/usr/share/code")
 
 
+def vscode_profile(executable):
+    """Dedicated Code state prevents a remote window owning the host launch."""
+    if not is_vscode(executable):
+        return None
+    display = os.environ.get("DISPLAY", "").removeprefix(":")
+    if not display.isdecimal():
+        return None
+    profile = Path.home() / ".config" / "EvoCUA" / "Code" / ("display-" + display)
+    profile.mkdir(mode=0o700, parents=True, exist_ok=True)
+    return profile
+
+
+def vscode_runtime_dir(executable):
+    """An Electron IPC namespace unique to the EvoCUA display."""
+    if not is_vscode(executable):
+        return None
+    display = os.environ.get("DISPLAY", "").removeprefix(":")
+    if not display.isdecimal():
+        return None
+    parent = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
+    runtime = parent / ("evocua-vscode-" + display)
+    runtime.mkdir(mode=0o700, parents=True, exist_ok=True)
+    runtime.chmod(0o700)
+    return runtime
+
+
 if __name__ == "__main__":
     command = sys.argv[1:]
     # A terminal attached to VS Code exports this hook.  Reusing it from the
@@ -94,6 +120,13 @@ if __name__ == "__main__":
     # socket rather than opening a desktop window.
     if is_vscode(command[0]):
         os.environ.pop("VSCODE_IPC_HOOK_CLI", None)
+        if not any(arg == "--user-data-dir" or arg.startswith("--user-data-dir=") for arg in command[1:]):
+            profile = vscode_profile(command[0])
+            if profile is not None:
+                command.insert(1, f"--user-data-dir={profile}")
+        runtime = vscode_runtime_dir(command[0])
+        if runtime is not None:
+            os.environ["XDG_RUNTIME_DIR"] = str(runtime)
     prefix = snap_scope(command[0])
     if not any(arg == "--user-data-dir" or arg.startswith("--user-data-dir=") for arg in command[1:]):
         profile = brave_profile(command[0])
