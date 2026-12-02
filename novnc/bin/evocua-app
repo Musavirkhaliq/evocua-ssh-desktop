@@ -9,7 +9,11 @@ fi
 
 app=$1
 shift
-script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
+# This script is installed as ~/.local/bin/evocua-app. Resolve that symlink
+# before locating the project, otherwise remote clicks look for desktop-run.sh
+# in the home directory.
+script_path=$(readlink -f -- "${BASH_SOURCE[0]}")
+script_dir=$(cd -- "$(dirname -- "$script_path")/../.." && pwd)
 remote_display=${EVOCUA_DISPLAY:-:99}
 
 if [[ ${DISPLAY:-} == "$remote_display" ]]; then
@@ -21,13 +25,10 @@ fi
 
 case "$app" in
     brave)
-        # The signed-in profile belongs to EvoCUA.  A direct launch uses a
-        # separate profile so Chromium never forwards it to the remote window.
-        display=${DISPLAY#:}
-        display=${display//[^A-Za-z0-9_.-]/-}
-        profile="$HOME/snap/brave/common/evocua-brave/direct-${display:-host}"
-        mkdir -p -- "$profile"
-        exec /snap/bin/brave "--user-data-dir=$profile" --new-window "$@"
+        # Always use the person's ordinary Brave profile. Chromium will hand
+        # a new request to the existing signed-in session instead of showing
+        # an empty, first-run browser.
+        exec /snap/bin/brave --new-window "$@"
         ;;
     code)
         # Do not let a terminal inherited from VS Code send requests to a
